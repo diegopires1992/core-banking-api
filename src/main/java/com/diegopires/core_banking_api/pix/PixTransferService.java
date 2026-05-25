@@ -55,40 +55,63 @@ public class PixTransferService {
     }
 
     /**
-     * Transferência PIX usando Ledger.
-     * 1. Valida saldo pelo Ledger (fonte de verdade)
-     * 2. Registra os lançamentos no Ledger (DEBIT + CREDIT)
-     * 3. Atualiza o cache de balance nas contas
-     * 4. Registra a transação para histórico
+     * Resolve o número da conta a partir de uma chave PIX.
+     */
+    public String resolveAccountByPixKey(String pixKeyValue) {
+        PixKey key = pixKeyRepository.findByKeyValue(pixKeyValue)
+                .orElseThrow(() -> new RuntimeException("PIX key not found"));
+        return key.getAccount().getAccountNumber();
+    }
+
+    /**
+     * Transferência PIX usando Ledger com ciclo de status.
+     * PENDING → PROCESSING → COMPLETED (ou FAILED)
      */
     @Transactional
     public Transaction transfer(PixTransferRequest request) {
-        // 1. Busca conta origem
+        // 1. Cria transação com status PENDING
+        Transaction transaction = new Transaction();
+        transaction.setFromAccount(request.getFromAccountNumber());
+        transaction.setAmount(request.getAmount());
+        transaction.setType("PIX");
+        transaction.setStatus("PENDING");
+
+        // 2. Busca conta origem
         Account from = accountRepository.findByAccountNumber(request.getFromAccountNumber())
-                .orElseThrow(() -> new RuntimeException("Source account not found"));
+                .orElseThrow(() -> {
+                    transaction.setStatus("FAILED");
+                    transactionRepository.save(transaction);
+                    return new RuntimeException("Source account not found");
+                });
 
-        // 2. Busca conta destino pela chave PIX
+        // 3. Busca conta destino pela chave PIX
         PixKey destinationKey = pixKeyRepository.findByKeyValue(request.getToPixKey())
-                .orElseThrow(() -> new RuntimeException("PIX key not found"));
+                .orElseThrow(() -> {
+                    transaction.setStatus("FAILED");
+                    transactionRepository.save(transaction);
+                    return new RuntimeException("PIX key not found");
+                });
         Account to = destinationKey.getAccount();
+        transaction.setToAccount(to.getAccountNumber());
 
-        // 3. Valida saldo pelo LEDGER (fonte de verdade, não pelo balance da Account)
+        // 4. Muda para PROCESSING (validações em andamento)
+        transaction.setStatus("PROCESSING");
+        transactionRepository.save(transaction);
+
+        // 5. Valida saldo pelo LEDGER
         BigDecimal currentBalance = ledgerService.getBalance(from.getAccountNumber());
         if (currentBalance.compareTo(request.getAmount()) < 0) {
+            transaction.setStatus("FAILED");
+            transactionRepository.save(transaction);
             throw new RuntimeException("Insufficient balance");
         }
 
-        // 4. Registra no Ledger (DEBIT na origem + CREDIT no destino)
+        // 6. Registra no Ledger (DEBIT na origem + CREDIT no destino)
         ledgerService.transfer(from.getAccountNumber(), to.getAccountNumber(),
                 request.getAmount(), "PIX");
 
-        // 5. Registra transação para histórico
-        Transaction transaction = new Transaction();
-        transaction.setFromAccount(from.getAccountNumber());
-        transaction.setToAccount(to.getAccountNumber());
-        transaction.setAmount(request.getAmount());
-        transaction.setType("PIX");
-
+        // 7. Sucesso → COMPLETED
+        transaction.setStatus("COMPLETED");
         return transactionRepository.save(transaction);
     }
 }

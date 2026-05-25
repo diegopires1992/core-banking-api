@@ -24,8 +24,14 @@ public class Transaction {
     @Column(nullable = false)
     private String type;
 
+    // Status do ciclo de vida: PENDING → PROCESSING → COMPLETED / FAILED / REFUNDED
+    @Column(nullable = false)
+    private String status = "PENDING";
+
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
+
+    private LocalDateTime updatedAt;
 
     public Transaction() {}
 
@@ -44,6 +50,15 @@ public class Transaction {
     public String getType() { return type; }
     public void setType(String type) { this.type = type; }
 
+    public String getStatus() { return status; }
+    public void setStatus(String status) {
+        this.status = status;
+        this.updatedAt = LocalDateTime.now();
+    }
+
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

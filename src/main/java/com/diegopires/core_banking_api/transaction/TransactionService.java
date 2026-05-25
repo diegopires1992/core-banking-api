@@ -16,6 +16,11 @@ public class TransactionService {
         return transactionRepository.save(transaction);
     }
 
+    public Transaction findById(Long id) {
+        return transactionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Transaction not found: " + id));
+    }
+
     public List<Transaction> findByAccount(String accountNumber) {
         return transactionRepository.findByFromAccountOrToAccount(accountNumber, accountNumber);
     }

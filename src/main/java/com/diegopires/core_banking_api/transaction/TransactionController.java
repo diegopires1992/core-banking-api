@@ -18,6 +18,16 @@ public class TransactionController {
         return transactionService.findAll();
     }
 
+    @GetMapping("/{id}")
+    public Transaction findById(@PathVariable Long id) {
+        return transactionService.findById(id);
+    }
+
+    @GetMapping("/{id}/status")
+    public String getStatus(@PathVariable Long id) {
+        return transactionService.findById(id).getStatus();
+    }
+
     @GetMapping("/account/{accountNumber}")
     public List<Transaction> findByAccount(@PathVariable String accountNumber) {
         return transactionService.findByAccount(accountNumber);

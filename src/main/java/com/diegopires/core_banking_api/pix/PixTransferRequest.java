@@ -2,15 +2,12 @@ package com.diegopires.core_banking_api.pix;
 
 import java.math.BigDecimal;
 
-/**
- * fromAccountNumber = número da conta de quem está enviando
- * toPixKey = chave PIX do destinatário (CPF, email, telefone ou chave aleatória)
- */
 public class PixTransferRequest {
 
     private String fromAccountNumber;
     private String toPixKey;
     private BigDecimal amount;
+    private boolean forceTransfer = false;
 
     public PixTransferRequest() {}
 
@@ -22,4 +19,7 @@ public class PixTransferRequest {
 
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
+
+    public boolean isForceTransfer() { return forceTransfer; }
+    public void setForceTransfer(boolean forceTransfer) { this.forceTransfer = forceTransfer; }
 }
