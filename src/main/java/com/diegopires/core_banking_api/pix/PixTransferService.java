@@ -2,6 +2,7 @@ package com.diegopires.core_banking_api.pix;
 
 import com.diegopires.core_banking_api.account.Account;
 import com.diegopires.core_banking_api.account.AccountRepository;
+import com.diegopires.core_banking_api.audit.AuditService;
 import com.diegopires.core_banking_api.ledger.LedgerService;
 import com.diegopires.core_banking_api.transaction.Transaction;
 import com.diegopires.core_banking_api.transaction.TransactionRepository;
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -21,15 +23,18 @@ public class PixTransferService {
     private final TransactionRepository transactionRepository;
     private final PixKeyRepository pixKeyRepository;
     private final LedgerService ledgerService;
+    private final AuditService auditService;
 
     public PixTransferService(AccountRepository accountRepository,
                               TransactionRepository transactionRepository,
                               PixKeyRepository pixKeyRepository,
-                              LedgerService ledgerService) {
+                              LedgerService ledgerService,
+                              AuditService auditService) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.pixKeyRepository = pixKeyRepository;
         this.ledgerService = ledgerService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -47,7 +52,13 @@ public class PixTransferService {
         }
 
         PixKey pixKey = new PixKey(keyType, keyValue, account);
-        return pixKeyRepository.save(pixKey);
+        PixKey saved = pixKeyRepository.save(pixKey);
+
+        // Audit: registra criação de chave PIX
+        auditService.log("PIX_KEY_CREATED", "PixKey", saved.getId().toString(), "system",
+                Map.of("accountId", accountId, "keyType", keyType, "keyValue", saved.getKeyValue()));
+
+        return saved;
     }
 
     public List<PixKey> getKeysByAccount(Long accountId) {
@@ -103,6 +114,12 @@ public class PixTransferService {
         if (currentBalance.compareTo(request.getAmount()) < 0) {
             transaction.setStatus("FAILED");
             transactionRepository.save(transaction);
+
+            // Audit: registra falha
+            auditService.log("PIX_TRANSFER_FAILED", "Transaction", transaction.getId().toString(), "system",
+                    Map.of("reason", "Insufficient balance", "fromAccount", from.getAccountNumber(),
+                            "amount", request.getAmount(), "balance", currentBalance));
+
             throw new RuntimeException("Insufficient balance");
         }
 
@@ -112,6 +129,13 @@ public class PixTransferService {
 
         // 7. Sucesso → COMPLETED
         transaction.setStatus("COMPLETED");
-        return transactionRepository.save(transaction);
+        Transaction saved = transactionRepository.save(transaction);
+
+        // Audit: registra transferência PIX com sucesso
+        auditService.log("PIX_TRANSFER_COMPLETED", "Transaction", saved.getId().toString(), "system",
+                Map.of("fromAccount", from.getAccountNumber(), "toAccount", to.getAccountNumber(),
+                        "amount", request.getAmount(), "toPixKey", request.getToPixKey()));
+
+        return saved;
     }
 }

@@ -1,20 +1,24 @@
 package com.diegopires.core_banking_api.account;
 
+import com.diegopires.core_banking_api.audit.AuditService;
 import com.diegopires.core_banking_api.ledger.LedgerService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class AccountService {
 
     private final AccountRepository accountRepository;
     private final LedgerService ledgerService;
+    private final AuditService auditService;
 
-    public AccountService(AccountRepository accountRepository, LedgerService ledgerService) {
+    public AccountService(AccountRepository accountRepository, LedgerService ledgerService, AuditService auditService) {
         this.accountRepository = accountRepository;
         this.ledgerService = ledgerService;
+        this.auditService = auditService;
     }
 
     public Account create(CreateAccountRequest request) {
@@ -32,6 +36,12 @@ public class AccountService {
         }
 
         Account saved = accountRepository.save(account);
+
+        // Audit: registra criação de conta
+        auditService.log("ACCOUNT_CREATED", "Account", saved.getId().toString(), "system",
+                Map.of("accountNumber", saved.getAccountNumber(), "holderName", saved.getHolderName(),
+                        "accountType", saved.getAccountType(), "document", saved.getDocument()));
+
         return enrichWithBalance(saved);
     }
 
@@ -67,6 +77,10 @@ public class AccountService {
 
         // Registra no Ledger (fonte de verdade)
         ledgerService.deposit(accountNumber, amount, "Deposit");
+
+        // Audit: registra depósito
+        auditService.log("DEPOSIT", "Account", account.getId().toString(), "system",
+                Map.of("accountNumber", accountNumber, "amount", amount));
 
         return enrichWithBalance(account);
     }
