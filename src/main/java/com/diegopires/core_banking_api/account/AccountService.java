@@ -2,6 +2,7 @@ package com.diegopires.core_banking_api.account;
 
 import com.diegopires.core_banking_api.audit.AuditService;
 import com.diegopires.core_banking_api.ledger.LedgerService;
+import com.diegopires.core_banking_api.outbox.OutboxService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
@@ -14,13 +15,17 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final LedgerService ledgerService;
     private final AuditService auditService;
+    private final OutboxService outboxService;
 
-    public AccountService(AccountRepository accountRepository, LedgerService ledgerService, AuditService auditService) {
+    public AccountService(AccountRepository accountRepository, LedgerService ledgerService,
+                          AuditService auditService, OutboxService outboxService) {
         this.accountRepository = accountRepository;
         this.ledgerService = ledgerService;
         this.auditService = auditService;
+        this.outboxService = outboxService;
     }
 
+    @Transactional
     public Account create(CreateAccountRequest request) {
         Account account = new Account();
         account.setAccountType(request.getAccountType());
@@ -41,6 +46,11 @@ public class AccountService {
         auditService.log("ACCOUNT_CREATED", "Account", saved.getId().toString(), "system",
                 Map.of("accountNumber", saved.getAccountNumber(), "holderName", saved.getHolderName(),
                         "accountType", saved.getAccountType(), "document", saved.getDocument()));
+
+        // Outbox: publica evento para outros serviços consumirem
+        outboxService.saveEvent("account-events", "ACCOUNT_CREATED", saved.getAccountNumber(),
+                Map.of("accountNumber", saved.getAccountNumber(), "holderName", saved.getHolderName(),
+                        "accountType", saved.getAccountType()));
 
         return enrichWithBalance(saved);
     }
@@ -80,6 +90,10 @@ public class AccountService {
 
         // Audit: registra depósito
         auditService.log("DEPOSIT", "Account", account.getId().toString(), "system",
+                Map.of("accountNumber", accountNumber, "amount", amount));
+
+        // Outbox: publica evento de depósito
+        outboxService.saveEvent("account-events", "DEPOSIT", accountNumber,
                 Map.of("accountNumber", accountNumber, "amount", amount));
 
         return enrichWithBalance(account);

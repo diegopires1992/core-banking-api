@@ -4,6 +4,7 @@ import com.diegopires.core_banking_api.account.Account;
 import com.diegopires.core_banking_api.account.AccountRepository;
 import com.diegopires.core_banking_api.audit.AuditService;
 import com.diegopires.core_banking_api.ledger.LedgerService;
+import com.diegopires.core_banking_api.outbox.OutboxService;
 import com.diegopires.core_banking_api.transaction.Transaction;
 import com.diegopires.core_banking_api.transaction.TransactionRepository;
 import org.springframework.stereotype.Service;
@@ -24,17 +25,20 @@ public class PixTransferService {
     private final PixKeyRepository pixKeyRepository;
     private final LedgerService ledgerService;
     private final AuditService auditService;
+    private final OutboxService outboxService;
 
     public PixTransferService(AccountRepository accountRepository,
                               TransactionRepository transactionRepository,
                               PixKeyRepository pixKeyRepository,
                               LedgerService ledgerService,
-                              AuditService auditService) {
+                              AuditService auditService,
+                              OutboxService outboxService) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.pixKeyRepository = pixKeyRepository;
         this.ledgerService = ledgerService;
         this.auditService = auditService;
+        this.outboxService = outboxService;
     }
 
     @Transactional
@@ -135,6 +139,11 @@ public class PixTransferService {
         auditService.log("PIX_TRANSFER_COMPLETED", "Transaction", saved.getId().toString(), "system",
                 Map.of("fromAccount", from.getAccountNumber(), "toAccount", to.getAccountNumber(),
                         "amount", request.getAmount(), "toPixKey", request.getToPixKey()));
+
+        // Outbox: publica evento para Kafka (notificações, anti-fraude, etc.)
+        outboxService.saveEvent("pix-transfer", "PIX_COMPLETED", from.getAccountNumber(),
+                Map.of("transactionId", saved.getId(), "fromAccount", from.getAccountNumber(),
+                        "toAccount", to.getAccountNumber(), "amount", request.getAmount()));
 
         return saved;
     }
