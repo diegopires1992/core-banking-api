@@ -1,16 +1,20 @@
 package com.diegopires.core_banking_api.account;
 
+import com.diegopires.core_banking_api.ledger.LedgerService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 public class AccountService {
 
     private final AccountRepository accountRepository;
+    private final LedgerService ledgerService;
 
-    public AccountService(AccountRepository accountRepository) {
+    public AccountService(AccountRepository accountRepository, LedgerService ledgerService) {
         this.accountRepository = accountRepository;
+        this.ledgerService = ledgerService;
     }
 
     public Account create(CreateAccountRequest request) {
@@ -21,10 +25,8 @@ public class AccountService {
         account.setEmail(request.getEmail());
         account.setPhone(request.getPhone());
 
-        // Gera número da conta automaticamente (o cliente não precisa enviar)
         account.setAccountNumber(generateAccountNumber());
 
-        // Valida tipo de conta
         if (!"PF".equals(account.getAccountType()) && !"PJ".equals(account.getAccountType())) {
             throw new RuntimeException("accountType must be PF or PJ");
         }
@@ -46,18 +48,27 @@ public class AccountService {
                 .orElseThrow(() -> new RuntimeException("Account not found for document: " + document));
     }
 
-    public Account deposit(String accountNumber, java.math.BigDecimal amount) {
-        if (amount.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+    /**
+     * Depósito agora registra no Ledger E atualiza o balance (cache).
+     * O Ledger é a fonte de verdade; o balance na Account é só para consulta rápida.
+     */
+    @Transactional
+    public Account deposit(String accountNumber, BigDecimal amount) {
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("Amount must be greater than zero");
         }
 
         Account account = findByAccountNumber(accountNumber);
-        account.setBalance(account.getBalance().add(amount));
+
+        // Registra no Ledger (fonte de verdade)
+        ledgerService.deposit(accountNumber, amount, "Deposit");
+
+        // Atualiza cache do balance na Account (para consulta rápida)
+        account.setBalance(ledgerService.getBalance(accountNumber));
         return accountRepository.save(account);
     }
 
     private String generateAccountNumber() {
-        // Gera um número de conta com 8 dígitos
         return String.format("%08d", (int) (Math.random() * 100_000_000));
     }
 }
