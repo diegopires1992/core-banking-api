@@ -31,26 +31,30 @@ public class AccountService {
             throw new RuntimeException("accountType must be PF or PJ");
         }
 
-        return accountRepository.save(account);
+        Account saved = accountRepository.save(account);
+        return enrichWithBalance(saved);
     }
 
     public List<Account> findAll() {
-        return accountRepository.findAll();
+        List<Account> accounts = accountRepository.findAll();
+        accounts.forEach(this::enrichWithBalance);
+        return accounts;
     }
 
     public Account findByAccountNumber(String accountNumber) {
-        return accountRepository.findByAccountNumber(accountNumber)
+        Account account = accountRepository.findByAccountNumber(accountNumber)
                 .orElseThrow(() -> new RuntimeException("Account not found: " + accountNumber));
+        return enrichWithBalance(account);
     }
 
     public Account findByDocument(String document) {
-        return accountRepository.findByDocument(document)
+        Account account = accountRepository.findByDocument(document)
                 .orElseThrow(() -> new RuntimeException("Account not found for document: " + document));
+        return enrichWithBalance(account);
     }
 
     /**
-     * Depósito agora registra no Ledger E atualiza o balance (cache).
-     * O Ledger é a fonte de verdade; o balance na Account é só para consulta rápida.
+     * Depósito registra no Ledger e retorna a conta com saldo atualizado.
      */
     @Transactional
     public Account deposit(String accountNumber, BigDecimal amount) {
@@ -58,14 +62,22 @@ public class AccountService {
             throw new RuntimeException("Amount must be greater than zero");
         }
 
-        Account account = findByAccountNumber(accountNumber);
+        Account account = accountRepository.findByAccountNumber(accountNumber)
+                .orElseThrow(() -> new RuntimeException("Account not found: " + accountNumber));
 
         // Registra no Ledger (fonte de verdade)
         ledgerService.deposit(accountNumber, amount, "Deposit");
 
-        // Atualiza cache do balance na Account (para consulta rápida)
-        account.setBalance(ledgerService.getBalance(accountNumber));
-        return accountRepository.save(account);
+        return enrichWithBalance(account);
+    }
+
+    /**
+     * Preenche o campo balance com o saldo calculado pelo Ledger.
+     * Como balance é @Transient, não existe no banco — é calculado toda vez.
+     */
+    private Account enrichWithBalance(Account account) {
+        account.setBalance(ledgerService.getBalance(account.getAccountNumber()));
+        return account;
     }
 
     private String generateAccountNumber() {

@@ -34,8 +34,9 @@ public class Account {
     @Column(nullable = false)
     private String phone;
 
-    @Column(nullable = false)
-    private BigDecimal balance = BigDecimal.ZERO;
+    // @Transient = NÃO existe no banco, é calculado em tempo real pelo Ledger
+    @Transient
+    private BigDecimal balance;
 
     // Até 5 chaves PIX por conta
     @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)

@@ -82,13 +82,7 @@ public class PixTransferService {
         ledgerService.transfer(from.getAccountNumber(), to.getAccountNumber(),
                 request.getAmount(), "PIX");
 
-        // 5. Atualiza cache do balance nas contas
-        from.setBalance(ledgerService.getBalance(from.getAccountNumber()));
-        to.setBalance(ledgerService.getBalance(to.getAccountNumber()));
-        accountRepository.save(from);
-        accountRepository.save(to);
-
-        // 6. Registra transação para histórico
+        // 5. Registra transação para histórico
         Transaction transaction = new Transaction();
         transaction.setFromAccount(from.getAccountNumber());
         transaction.setToAccount(to.getAccountNumber());
