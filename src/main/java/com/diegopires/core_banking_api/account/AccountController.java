@@ -1,6 +1,8 @@
 package com.diegopires.core_banking_api.account;
 
 import org.springframework.http.HttpStatus;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -30,6 +32,8 @@ public class AccountController {
         return accountService.findByAccountNumber(accountNumber);
     }
 
+    @Operation(summary = "Deposit to account")
+    @ApiResponse(responseCode = "200", description = "Deposit successful")
     @PostMapping("/{accountNumber}/deposit")
     public Account deposit(@PathVariable String accountNumber, @RequestBody DepositRequest request) {
         return accountService.deposit(accountNumber, request.getAmount());

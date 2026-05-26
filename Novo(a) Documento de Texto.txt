@@ -1,0 +1,20 @@
+O que falta para nível Sênior completo
+#	Item	Prioridade	Status
+1	Testes unitários e de integração	🔴 Alta	❌
+2	Global Exception Handler (@ControllerAdvice)	🔴 Alta	❌
+3	Bean Validation (@NotNull, @Email nos DTOs)	🔴 Alta	❌
+4	Flyway migrations (substituir ddl-auto=update)	🟡 Média	❌
+5	Swagger anotado (@Operation, @ApiResponse)	🟡 Média	❌
+6	Logging estruturado (SLF4J no lugar de System.out)	🟡 Média	❌
+7	Docker multi-stage build (Dockerfile da app)	🟡 Média	❌
+8	Rate limiting	🟢 Baixa	❌
+9	Circuit Breaker (Resilience4j)	🟢 Baixa	❌
+10	Segurança (Spring Security + JWT)	🟢 Baixa	❌
+Por que cada um importa
+Testes → Primeiro que recrutador olha. Sem testes = junior.
+Exception Handler → API retorna 500 genérico hoje. Sênior retorna erros padronizados (RFC 7807).
+Bean Validation → Sem validação, aceita dados lixo. Sênior protege a entrada.
+Flyway → ddl-auto=update é proibido em produção. Sênior usa migrations versionadas.
+Logging → System.out.println = amador. Sênior usa SLF4J com contexto.
+Dockerfile → Mostra que sabe fazer deploy.
+Recomendação de ordem

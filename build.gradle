@@ -17,7 +17,16 @@ repositories {
 	mavenCentral()
 }
 
+// Gerencia versões do Testcontainers automaticamente
+dependencyManagement {
+	imports {
+		mavenBom 'org.testcontainers:testcontainers-bom:1.20.4'
+	}
+}
+
 dependencies {
+	implementation 'org.slf4j:slf4j-api:2.0.13'
+	runtimeOnly 'org.slf4j:slf4j-simple:2.0.13'
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
@@ -27,12 +36,30 @@ dependencies {
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
 	runtimeOnly 'org.postgresql:postgresql'
 	annotationProcessor 'org.projectlombok:lombok'
-	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
-	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
-	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	// === DEPENDÊNCIAS DE TESTE ===
+
+	// Spring Boot Test: traz JUnit 5 + Mockito + MockMvc + AssertJ
+	// É o "kit completo" para testes no Spring
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+
+	// Testcontainers: sobe um PostgreSQL REAL dentro do Docker durante o teste
+	// Por que? Garante que seus SQLs e JPA funcionam igual à produção
+	testImplementation 'org.testcontainers:postgresql'
+	testImplementation 'org.testcontainers:junit-jupiter'
+	testImplementation 'org.testcontainers:kafka'
+
+	// Spring Kafka Test: utilitários para testar consumers/producers
+	testImplementation 'org.springframework.kafka:spring-kafka-test'
+
+	// H2: banco em memória para testes unitários RÁPIDOS (não precisa Docker)
+	testRuntimeOnly 'com.h2database:h2'
+
+	// Lombok nos testes
 	testCompileOnly 'org.projectlombok:lombok'
-	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testAnnotationProcessor 'org.projectlombok:lombok'
+
+	// JUnit Platform Launcher (necessário para rodar)
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test') {

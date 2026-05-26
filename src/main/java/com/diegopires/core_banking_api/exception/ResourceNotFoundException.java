@@ -1,0 +1,11 @@
+package com.diegopires.core_banking_api.exception;
+
+/**
+ * Exceção para recurso não encontrado (HTTP 404).
+ */
+public class ResourceNotFoundException extends RuntimeException {
+
+    public ResourceNotFoundException(String message) {
+        super(message);
+    }
+}

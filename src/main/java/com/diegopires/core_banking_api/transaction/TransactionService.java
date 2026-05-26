@@ -1,5 +1,6 @@
 package com.diegopires.core_banking_api.transaction;
 
+import com.diegopires.core_banking_api.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import java.util.List;
 
@@ -18,7 +19,7 @@ public class TransactionService {
 
     public Transaction findById(Long id) {
         return transactionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Transaction not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Transaction not found: " + id));
     }
 
     public List<Transaction> findByAccount(String accountNumber) {

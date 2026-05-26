@@ -3,6 +3,8 @@ package com.diegopires.core_banking_api.pix;
 import com.diegopires.core_banking_api.account.Account;
 import com.diegopires.core_banking_api.account.AccountRepository;
 import com.diegopires.core_banking_api.audit.AuditService;
+import com.diegopires.core_banking_api.exception.BusinessException;
+import com.diegopires.core_banking_api.exception.ResourceNotFoundException;
 import com.diegopires.core_banking_api.ledger.LedgerService;
 import com.diegopires.core_banking_api.outbox.OutboxService;
 import com.diegopires.core_banking_api.transaction.Transaction;
@@ -44,11 +46,11 @@ public class PixTransferService {
     @Transactional
     public PixKey registerKey(Long accountId, String keyType, String keyValue) {
         Account account = accountRepository.findById(accountId)
-                .orElseThrow(() -> new RuntimeException("Account not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
 
         long currentKeys = pixKeyRepository.countByAccountId(accountId);
         if (currentKeys >= MAX_PIX_KEYS) {
-            throw new RuntimeException("Maximum of " + MAX_PIX_KEYS + " PIX keys per account reached");
+            throw new BusinessException("Maximum of " + MAX_PIX_KEYS + " PIX keys per account reached");
         }
 
         if ("RANDOM".equals(keyType)) {
@@ -74,7 +76,7 @@ public class PixTransferService {
      */
     public String resolveAccountByPixKey(String pixKeyValue) {
         PixKey key = pixKeyRepository.findByKeyValue(pixKeyValue)
-                .orElseThrow(() -> new RuntimeException("PIX key not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("PIX key not found"));
         return key.getAccount().getAccountNumber();
     }
 
@@ -96,7 +98,7 @@ public class PixTransferService {
                 .orElseThrow(() -> {
                     transaction.setStatus("FAILED");
                     transactionRepository.save(transaction);
-                    return new RuntimeException("Source account not found");
+                    return new ResourceNotFoundException("Source account not found");
                 });
 
         // 3. Busca conta destino pela chave PIX
@@ -104,7 +106,7 @@ public class PixTransferService {
                 .orElseThrow(() -> {
                     transaction.setStatus("FAILED");
                     transactionRepository.save(transaction);
-                    return new RuntimeException("PIX key not found");
+                    return new ResourceNotFoundException("PIX key not found");
                 });
         Account to = destinationKey.getAccount();
         transaction.setToAccount(to.getAccountNumber());
@@ -124,7 +126,7 @@ public class PixTransferService {
                     Map.of("reason", "Insufficient balance", "fromAccount", from.getAccountNumber(),
                             "amount", request.getAmount(), "balance", currentBalance));
 
-            throw new RuntimeException("Insufficient balance");
+            throw new BusinessException("Insufficient balance");
         }
 
         // 6. Registra no Ledger (DEBIT na origem + CREDIT no destino)
